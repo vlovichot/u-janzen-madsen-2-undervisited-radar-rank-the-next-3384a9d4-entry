@@ -15,8 +15,9 @@
 //    the expected checker score under the fitted probabilities (fixed seed,
 //    so the output is deterministic).
 //
-// Reads /input/<id>.in (or argv[2]) and writes {"ranked": [...]} to
-// /output/<id>.out (or argv[3]). Node 22, stdlib only.
+// Reads /input/<id>.in (or $MAKEFUN_INPUT_DIR, or argv[2]) and writes
+// {"ranked": [...]} to /output/<id>.out (or $MAKEFUN_OUTPUT_DIR, or argv[3]).
+// Node 22, stdlib only.
 
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -76,22 +77,32 @@ const W = (i: number): number => 1 / Math.log2(i + 1);
 const WARR: number[] = Array.from({ length: 21 }, (_, i) => W(i + 1));
 
 // ---- input / output discovery ----
+// The grader mounts one case at /input/<id>.in and reads /output/<id>.out;
+// the process driver instead names those directories through
+// MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR. Explicit argv paths win.
+function scanDir(dir: string): { path: string; id: string } | null {
+  try {
+    const files = readdirSync(dir).filter((f) => f.endsWith('.in')).sort();
+    if (files.length) return { path: join(dir, files[0]), id: files[0].replace(/\.in$/, '') };
+  } catch { /* not present */ }
+  return null;
+}
 function findInput(): { path: string; id: string } {
   if (process.argv[2]) {
     const p = process.argv[2];
     return { path: p, id: basename(p).replace(/\.in$/, '') };
   }
-  for (const dir of ['/input', './input']) {
-    try {
-      const files = readdirSync(dir).filter((f) => f.endsWith('.in')).sort();
-      if (files.length) return { path: join(dir, files[0]), id: files[0].replace(/\.in$/, '') };
-    } catch { /* try next */ }
+  for (const dir of [process.env.MAKEFUN_INPUT_DIR, '/input', './input']) {
+    if (!dir) continue;
+    const found = scanDir(dir);
+    if (found) return found;
   }
   throw new Error('no input snapshot found');
 }
 
 const { path: inPath, id } = findInput();
-const outPath = process.argv[3] ?? join('/output', `${id}.out`);
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const outPath = process.argv[3] ?? join(outDir, `${id}.out`);
 
 const snap = JSON.parse(readFileSync(inPath, 'utf8'));
 const games: any[] = snap.games ?? [];
@@ -226,6 +237,5 @@ if (!gated && cands.length) {
   picks = cands.slice(0, bestK).map((c) => c.id);
 }
 
-try { mkdirSync('/output', { recursive: true }); } catch { /* output dir may already exist */ }
 try { mkdirSync(join(outPath, '..'), { recursive: true }); } catch { /* ignore */ }
 writeFileSync(outPath, `${JSON.stringify({ ranked: picks })}\n`);
