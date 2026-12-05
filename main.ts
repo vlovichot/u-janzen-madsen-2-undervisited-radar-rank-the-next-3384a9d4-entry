@@ -17,6 +17,10 @@
 //  - Otherwise the list length (0..10) is chosen by Monte Carlo to maximise
 //    the probability of clearing the checker's pass bar under the fitted
 //    probabilities (fixed seed, so the output is deterministic).
+//  - Round 2 changes: the weights were refitted on the 12 practice
+//    snapshots with L2-regularized logistic regression, the grower model
+//    gained the shareLast3 feature, and the list length is now chosen to
+//    maximise the probability of clearing the 0.4 pass bar.
 //
 // Reads /input/<id>.in (or $MAKEFUN_INPUT_DIR, or argv[2]) and writes
 // {"ranked": [...]} to /output/<id>.out (or $MAKEFUN_OUTPUT_DIR, or argv[3]).
